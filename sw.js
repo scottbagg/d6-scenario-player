@@ -1,4 +1,4 @@
-const SHELL = 'd6-shell-20261208032103';
+const SHELL = 'd6-shell-20261208033020';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'monitor.js', 'config.js', 'manifest.webmanifest', 'icon-512.png', 'manifest.json', 'data.enc'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('d6-shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
