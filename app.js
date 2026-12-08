@@ -376,7 +376,10 @@
       missed.length ? `Items missed or partial: ${missed.join('; ')}.` : 'All rubric items met.',
       run.notes ? `Evaluator notes: ${run.notes}` : '',
     ].filter(Boolean).join('\n');
-    const form = [`Scenario: ${c.level} ${c.id} ${c.title}`, ...DATA.sections.map(n => `${n}: ${s.secs[n].got} / ${s.secs[n].max}`), `Total: ${s.pct}%`, `Critical fail: ${s.crit.length ? 'YES - ' + s.crit.join('; ') : 'NO'}`, `Result: ${s.pass ? 'PASS' : 'FAIL'}`, `Comments: ${run.notes || ''}`].join('\n');
+    const rate = n => { const x = s.secs[n]; if (!x.max) return 'Not applicable'; const p = x.got / x.max * 100; return p >= 85 ? 'Successful' : (p >= 70 ? 'Not yet competent' : 'Unsuccessful'); };
+    const ratings = DATA.sections.map(n => `${n}: ${rate(n)}`);
+    const secPts = DATA.sections.filter(n => s.secs[n].max).map(n => `${n} ${s.secs[n].got}/${s.secs[n].max}`).join(', ');
+    const form = ['RATINGS (tap in EMCE):', ...ratings, '', 'TEXT FIELDS:', `Scenario: ${c.level} ${c.id} ${c.title}`, `Team: Leader ${leader.name}; Members ${members.map(m => m.name).join(', ') || 'none'}`, `Section points: ${secPts}`, `Total: ${s.pct}% - ${s.pass ? 'PASS' : 'FAIL'}`, `Critical fail: ${s.crit.length ? s.crit.join('; ') : 'NONE'}`, `Comments: ${run.notes || ''}`].join('\n');
     return { leader, members, skills, asmt, tx, mgmt, topic, narrative, form, missed };
   }
   async function copy(txt) { try { await navigator.clipboard.writeText(txt); toast('Copied'); } catch (e) { toast('Copy failed: press and hold the text to copy'); } }

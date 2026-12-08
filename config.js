@@ -1,1 +1,1 @@
-window.D6CONFIG = { GRADEBOOK_URL: 'https://script.google.com/macros/s/AKfycbynyomhIv1u4c5Rp28gC9u6aw9bfF_NZQVhsHfpLCIJZj93oONrKBVhF0rg3QRIalQ/exec', GRADEBOOK_KEY: 'qRvi9bWHPF9ueP20F5ueHgqE', VERSION: '20261208031131' };
+window.D6CONFIG = { GRADEBOOK_URL: 'https://script.google.com/macros/s/AKfycbynyomhIv1u4c5Rp28gC9u6aw9bfF_NZQVhsHfpLCIJZj93oONrKBVhF0rg3QRIalQ/exec', GRADEBOOK_KEY: 'qRvi9bWHPF9ueP20F5ueHgqE', VERSION: '20261208032103' };
