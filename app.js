@@ -113,7 +113,7 @@
       list.innerHTML = '';
       const q = f.q.toLowerCase();
       const cs = DATA.cases.filter(c => (!f.lab || labShort(c.lab) === f.lab) && (!f.series || c.series === f.series) && (!q || (c.id + ' ' + c.title).toLowerCase().includes(q)));
-      for (const c of cs) list.append(h('button', { class: 'case', onclick: () => renderSetup(c) },
+      for (const c of cs) list.append(h('button', { class: 'case', style: `border-left-color:${(SER[c.series] || SER.M)[0]}`, onclick: () => renderSetup(c) },
         h('b', {}, `${c.id}  ${c.title}`),
         h('small', {}, [c.age ? `${c.age} y ${c.sex || ''}` : '', c.minutes ? ` · ${c.minutes} min` : ''].join('')), h('br'),
         h('span', { class: 'tag' + (/high/i.test(c.acuity || '') ? ' hp' : '') }, c.acuity || ''), labShort(c.lab) ? h('span', { class: 'tag' }, labShort(c.lab)) : null));
@@ -125,7 +125,7 @@
     q.addEventListener('input', () => { f.q = q.value; draw(); });
     const pending = LS.get('queue', []).length;
     app.append(h('div', { class: 'wrap' },
-      h('div', { class: 'bar' }, h('h1', {}, 'Scenario Player'), h('span', { class: 'muted' }, 'District Six · AEMT'), h('div', { class: 'spacer' }),
+      h('div', { class: 'bar hero' }, h('h1', {}, 'Scenario Player'), h('span', { class: 'sub' }, 'District Six · AEMT'), h('div', { class: 'spacer' }),
         pending ? h('span', { class: 'tag hp' }, `${pending} result(s) waiting to send`) : null,
         h('button', { onclick: renderSettings }, 'Settings')),
       h('p', { class: 'muted', id: 'cachestat' }, cacheText()),
@@ -158,6 +158,21 @@
       h('div', { class: 'bar' }, h('button', { class: 'primary', onclick: () => { LS.set('evaluator', ev.value.trim()); LS.set('gburl', gb.value.trim()); loadRoster(); toast('Saved'); renderHome(); } }, 'Save'))));
   }
 
+  // ---------- guide palette (matches the AEMT Comprehensive guide) ----------
+  const VS = '\uFE0E';
+  const SER = { M: ['#0B5563', '#D6EEF1'], T: ['#B23A12', '#FBE6DC'], P: ['#5E35B1', '#EFE9FA'], OB: ['#AD1457', '#FCE4EC'] };
+  const CATC = { 'Scene Size-Up': ['#DCEBFA', '#1565C0'], 'Primary': ['#FFE7CC', '#E65100'], 'History': ['#E3F2E4', '#2E7D32'], 'Secondary': ['#EDE7F6', '#5E35B1'],
+    'Monitoring': ['#DDF2F2', '#00796B'], 'Treatment': ['#FFF4CC', '#8D6E00'], 'Reassess': ['#FCE4EC', '#AD1457'], 'Transport': ['#E8EAF6', '#283593'], 'Report': ['#ECEFF1', '#37474F'] };
+  const SECC = { brief: ['#1F3A5F', '★'], dispatch: ['#B8860B', '☎'], scene: ['#1565C0', '⚡'], primary: ['#E65100', '✚'], history: ['#2E7D32', '❓'], exam: ['#5E35B1', '⚕'],
+    vitals: ['#00796B', '♥'], treatment: ['#A61B1B', '✔'], reassess: ['#AD1457', '↻'], report: ['#283593', '✉'], debrief: ['#455A64', '❓'] };
+  const TITLEC = { 'Instructor summary': ['#1F3A5F', '★'], 'Objectives': [null, '◆'], 'Setup': ['#455A64', '⚒'], 'Simulated patient brief': ['#455A64', '☺'], 'Simulated patient': ['#455A64', '☺'],
+    'Teaching points': ['#0B5563', '✎'], 'OPQRST': ['#2E7D32', '❓'], 'SAMPLE': ['#388E3C', '❓'], 'History notes': ['#2E7D32', '✎'], 'Treatment progression': ['#C2185B', '⏱'],
+    'If the team... (branches)': ['#C2185B', '⑂'], 'Expected treatment': ['#A61B1B', '✔'], 'Math': ['#455A64', '∑'], 'VT standing orders': ['#0B5563', '⚖'],
+    'Impression': ['#1F3A5F', '⌖'], 'Differentials': ['#1F3A5F', '⌖'], 'Debrief questions': ['#455A64', '❓'], 'Scenario-specific expectations': ['#0B5563', '✔'],
+    'Worsened values (give if care is wrong or late)': ['#A61B1B', '⚠'], 'Read aloud': ['#B8860B', '☎'] };
+  const band = (title, col) => { const [c, i] = col || TITLEC[title] || [null, '']; return h('div', { class: 'band', style: c ? `background:${c}` : null }, i ? h('span', { class: 'ic' }, i + VS) : null, title); };
+  const setSeries = c => { const [d, l] = SER[c.series] || SER.M; const r = document.documentElement.style; r.setProperty('--ser', d); r.setProperty('--serl', l); r.setProperty('--sc', d); };
+
   // ---------- generic content renderers ----------
   const HEAD = {
     scene: ['Item', 'Finding', 'Expected'], primary: ['Item', 'Finding (give when assessed)', 'Meaning'],
@@ -182,12 +197,12 @@
     }
     return h('div', {}, Object.entries(v).map(([k, x]) => [h('h3', {}, k.replace(/_/g, ' ')), val(x, k)]));
   }
-  const block = (title, v, key) => (v === null || v === undefined || (Array.isArray(v) && !v.length)) ? null : h('div', { class: 'card' }, title ? h('h2', {}, title) : null, val(v, key));
+  const block = (title, v, key, col) => (v === null || v === undefined || (Array.isArray(v) && !v.length)) ? null : h('div', { class: 'card sec' }, title ? band(title, col) : null, h('div', { class: 'body' }, val(v, key)));
 
   // ---------- setup ----------
   const ageGroup = c => { const a = parseFloat(c.age); if (isNaN(a)) return /month|day|newborn|infant/i.test(String(c.age)) ? 'Pediatric' : 'Adult'; return a < 18 ? 'Pediatric' : (a >= 65 ? 'Geriatric' : 'Adult'); };
   function renderSetup(c) {
-    app.innerHTML = '';
+    app.innerHTML = ''; setSeries(c);
     const roster = LS.get('roster', []);
     const dl = h('datalist', { id: 'rosterlist' }, roster.map(r => h('option', { value: r.name || r })));
     const ev = h('input', { value: LS.get('evaluator', ''), placeholder: 'Evaluator name', style: 'width:100%' });
@@ -203,15 +218,15 @@
       if (!team.length) return toast('Add at least one student');
       if (!team.some(x => x.leader)) team[0].leader = true;
       LS.set('evaluator', ev.value.trim());
-      run = { id: 'r' + Date.now().toString(36), caseId: c.id, evaluator: ev.value.trim(), team, startedAt: null, elapsed: 0, running: false, scores: {}, cf: {}, notes: '', mon: null, sec: 'dispatch', cprOn: true };
+      run = { id: 'r' + Date.now().toString(36), caseId: c.id, evaluator: ev.value.trim(), team, startedAt: null, elapsed: 0, running: false, scores: {}, cf: {}, notes: '', secNotes: {}, mon: null, sec: 'dispatch', cprOn: true };
       saveRun(); renderRun();
     };
     app.append(h('div', { class: 'wrap' },
-      h('div', { class: 'bar' }, h('button', { onclick: renderHome }, '‹ Cases'), h('h1', {}, `${c.id}  ${c.title}`)),
+      h('div', { class: 'bar titleband' }, h('button', { onclick: renderHome }, '‹ Cases'), h('div', {}, h('div', { class: 'kicker' }, `${(SERIES[c.series] || '')} scenario`), h('h1', {}, `${c.id}  ${c.title}`))),
       h('p', { class: 'muted' }, [c.acuity, c.age ? `${c.age} y ${c.sex || ''}` : '', c.wt ? `${c.wt} kg` : '', c.minutes ? `${c.minutes} min + ${c.debrief_min || 10} min debrief` : '', labShort(c.lab)].filter(Boolean).join(' · ')),
-      h('div', { class: 'card team' }, h('h2', {}, 'Team'), dl, rows, h('div', { class: 'bar' }, h('button', { onclick: () => addRow() }, '+ Add student')),
+      h('div', { class: 'card sec team' }, band('Team', ['#1F3A5F', '☺']), h('div', { class: 'body' }, dl, rows, h('div', { class: 'bar' }, h('button', { onclick: () => addRow() }, '+ Add student')),
         h('h3', {}, 'Evaluator'), ev,
-        h('div', { class: 'bar', style: 'margin-top:12px' }, h('div', { class: 'spacer' }), h('button', { class: 'primary', onclick: start }, 'Begin scenario'))),
+        h('div', { class: 'bar', style: 'margin-top:12px' }, h('div', { class: 'spacer' }), h('button', { class: 'primary', onclick: start }, 'Begin scenario')))),
       block('Instructor summary', c.instructor_summary), block('Objectives', c.objectives), block('Setup', c.setup), block('Simulated patient brief', c.sim_patient), block('Teaching points', c.teaching_points)));
   }
 
@@ -225,8 +240,8 @@
 
   function scoreOf(c) {
     let pts = 0; const secs = {}; DATA.sections.forEach(s => secs[s] = { got: 0, max: 0 });
-    c.rubric.forEach((r, i) => { const f = run.scores[i] || 0; pts += r.pts * f; secs[r.sec].got += r.pts * f; secs[r.sec].max += r.pts; });
-    const critMissed = c.rubric.map((r, i) => (r.crit && (run.scores[i] || 0) < 1) ? r.item.replace(/^CRITICAL:\s*/i, '') : null).filter(Boolean);
+    c.rubric.forEach((r, i) => { const g = gotOf(r, i); pts += g; secs[r.sec].got += g; secs[r.sec].max += r.pts; });
+    const critMissed = c.rubric.map((r, i) => (r.crit && gotOf(r, i) < r.pts) ? r.item.replace(/^CRITICAL:\s*/i, '') : null).filter(Boolean);
     const critMarked = Object.keys(run.cf).filter(k => run.cf[k]).map(k => allCF(c)[Number(k)]);
     const crit = [...critMarked, ...critMissed];
     const pct = Math.round(pts * 10) / 10;
@@ -236,7 +251,7 @@
 
   function renderRun() {
     const c = curCase();
-    app.innerHTML = '';
+    app.innerHTML = ''; setSeries(c); run.secNotes = run.secNotes || {};
     const clock = h('span', { class: 'clock' }, fmt(elapsed()));
     const score = h('span', { class: 'score' }, '');
     const startBtn = h('button', { onclick: () => { if (run.running) { run.elapsed = elapsed(); run.running = false; } else { run.startedAt = Date.now(); run.running = true; } saveRun(); updTop(); } }, '');
@@ -257,9 +272,10 @@
       h('button', { class: 'danger', onclick: () => { run.elapsed = elapsed(); run.running = false; saveRun(); renderResults(); } }, 'Stop'));
     const drawSec = () => {
       tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === run.sec));
+      main.style.setProperty('--sc', (SECC[run.sec] || SECC.brief)[0]);
       main.innerHTML = ''; main.append(...sectionContent(c, run.sec)); main.scrollTop = 0;
     };
-    SECTIONS.forEach(([k, n]) => tabs.append(h('button', { 'data-k': k, onclick: () => { run.sec = k; saveRun(); drawSec(); } }, n)));
+    SECTIONS.forEach(([k, n]) => tabs.append(h('button', { 'data-k': k, style: `--tc:${(SECC[k] || SECC.brief)[0]}`, onclick: () => { run.sec = k; saveRun(); drawSec(); } }, n)));
     app.append(h('div', { class: 'run' }, top, main, side, tabs));
     drawSide(c, side, updTop); drawSec(); updTop();
   }
@@ -284,7 +300,7 @@
   function sectionContent(c, k) {
     const out = [];
     if (k === 'brief') out.push(block('Instructor summary', c.instructor_summary), block('Simulated patient', c.sim_patient), block('Setup', c.setup), block('Objectives', c.objectives));
-    if (k === 'dispatch') out.push(h('div', { class: 'card' }, h('h2', {}, 'Read aloud'), h('div', { class: 'say' }, c.dispatch && c.dispatch.text), table(c.dispatch && c.dispatch.facts, null)));
+    if (k === 'dispatch') out.push(h('div', { class: 'card sec' }, band('Read aloud'), h('div', { class: 'body' }, h('div', { class: 'say' }, c.dispatch && c.dispatch.text), table(c.dispatch && c.dispatch.facts, null))));
     if (k === 'scene') out.push(showButtons(c, 'scene'), ...imagesFor(c, 'scene'), block('Scene size-up', c.scene, 'scene'));
     if (k === 'primary') out.push(showButtons(c, 'primary'), ...imagesFor(c, 'primary'), block('Primary assessment', c.primary, 'primary'));
     if (k === 'history') out.push(block('OPQRST', c.opqrst, 'opqrst'), block('SAMPLE', c.sample, 'sample'), block('History notes', c.hpi_narrative));
@@ -297,40 +313,50 @@
     return out.filter(Boolean);
   }
 
+  const gotOf = (r, i) => Math.round((run.scores[i] || 0) * r.pts * 2) / 2;
   function drawSide(c, side, updTop) {
     side.innerHTML = '';
-    side.append(h('div', { class: 'muted', style: 'font-size:13px' }, 'Tap = full points · ½ = half · red edge = critical'));
+    run.secNotes = run.secNotes || {};
+    side.append(h('div', { class: 'hint' }, 'Tap an item for full points (tap again to clear). Use − and + for partial credit, one point at a time. Red edge = critical item: full points or it counts as a critical fail.'));
     const bySec = {};
     c.rubric.forEach((r, i) => (bySec[r.sec] = bySec[r.sec] || []).push([r, i]));
     for (const sec of DATA.sections) {
       if (!bySec[sec]) continue;
-      const head = h('div', { class: 'secname' }, h('span', {}, sec), h('span', { class: 'sub' }, ''));
-      side.append(head);
+      const [lt, dk] = CATC[sec] || ['#ECEFF1', '#37474F'];
+      const head = h('div', { class: 'secname', style: `background:${dk}` }, h('span', {}, sec), h('span', { class: 'sub' }, ''));
+      const box = h('div', { class: 'secbox', style: `background:${lt};border-color:${dk}` }, head);
+      side.append(box);
       const upd = () => { const s = scoreOf(c).secs[sec]; head.lastChild.textContent = `${s.got}/${s.max}`; };
       for (const [r, i] of bySec[sec]) {
-        const it = h('button', { class: 'it' + (r.crit ? ' crit' : '') }, h('span', { class: 'pts' }, r.pts), r.item.replace(/^CRITICAL:\s*/i, ''));
-        const half = r.crit ? null : h('button', { class: 'hf' }, '½');
-        const paint = () => { const v = run.scores[i] || 0; it.classList.toggle('on', v === 1); it.classList.toggle('half', v === 0.5); };
-        it.onclick = () => { run.scores[i] = (run.scores[i] === 1) ? 0 : 1; saveRun(); paint(); upd(); updTop(); };
-        if (half) half.onclick = () => { run.scores[i] = (run.scores[i] === 0.5) ? 0 : 0.5; saveRun(); paint(); upd(); updTop(); };
+        const gv = h('span', { class: 'got' }, '');
+        const it = h('button', { class: 'it' + (r.crit ? ' crit' : '') }, h('span', { class: 'pts' }, gv), r.item.replace(/^CRITICAL:\s*/i, ''));
+        const paint = () => { const v = gotOf(r, i); gv.textContent = `${v}/${r.pts}`; it.classList.toggle('on', v >= r.pts); it.classList.toggle('half', v > 0 && v < r.pts); };
+        const set = n => { n = Math.max(0, Math.min(r.pts, n)); run.scores[i] = n / r.pts; saveRun(); paint(); upd(); updTop(); };
+        it.onclick = () => set(gotOf(r, i) >= r.pts ? 0 : r.pts);
+        const steps = r.crit ? null : h('div', { class: 'steps' },
+          h('button', { class: 'step', 'aria-label': 'minus one point', onclick: () => set(Math.ceil(gotOf(r, i)) - 1) }, '−'),
+          h('button', { class: 'step', 'aria-label': 'plus one point', onclick: () => set(Math.floor(gotOf(r, i)) + 1) }, '+'));
         paint();
-        side.append(h('div', { class: 'rb' }, it, half));
+        box.append(h('div', { class: 'rb' }, it, steps));
       }
+      const note = h('textarea', { class: 'secnote', rows: 2, placeholder: `Comments on ${sec} performance` }, run.secNotes[sec] || '');
+      note.oninput = () => { run.secNotes[sec] = note.value; saveRun(); };
+      box.append(note);
       upd();
     }
     const cfs = allCF(c);
-    const det = h('details', { style: 'margin-top:16px' }, h('summary', { style: 'font-weight:700;color:var(--bad);padding:8px 0' }, 'Critical fails (tap if it happens)'));
+    const det = h('details', { class: 'critbox' }, h('summary', {}, '✖' + VS + '  Critical fails (tap if it happens)'));
     cfs.forEach((t, i) => {
-      const box = h('input', { type: 'checkbox', checked: !!run.cf[i] });
-      const row = h('label', { class: 'cf' + (run.cf[i] ? ' on' : '') }, box, h('span', {}, t, i < (c.critical || []).length ? '' : h('span', { class: 'muted' }, ' (universal)')));
-      box.onchange = () => { run.cf[i] = box.checked; row.classList.toggle('on', box.checked); saveRun(); updTop(); };
+      const bx = h('input', { type: 'checkbox', checked: !!run.cf[i] });
+      const row = h('label', { class: 'cf' + (run.cf[i] ? ' on' : '') }, bx, h('span', {}, t, i < (c.critical || []).length ? '' : h('span', { class: 'muted' }, ' (universal)')));
+      bx.onchange = () => { run.cf[i] = bx.checked; row.classList.toggle('on', bx.checked); saveRun(); updTop(); };
       det.append(row);
     });
     if (Object.values(run.cf).some(Boolean)) det.open = true;
     side.append(det);
-    const notes = h('textarea', { placeholder: 'Evaluator notes (optional)' }, run.notes || '');
+    const notes = h('textarea', { placeholder: 'Overall comments on the team (optional)' }, run.notes || '');
     notes.oninput = () => { run.notes = notes.value; saveRun(); };
-    side.append(h('h3', {}, 'Notes'), notes);
+    side.append(h('h3', {}, 'Overall comments'), notes);
   }
 
   // ---------- student view ----------
@@ -365,7 +391,9 @@
     const tx = secPct(['Treatment', 'Transport']);
     const mgmt = s.crit.length ? 0 : s.pct;
     const topic = c.title.split('/')[0].trim();
-    const missed = c.rubric.map((r, i) => (run.scores[i] || 0) < 1 ? `${r.item.replace(/^CRITICAL:\s*/i, '')} (${(run.scores[i] || 0) * r.pts}/${r.pts})` : null).filter(Boolean);
+    const missed = c.rubric.map((r, i) => gotOf(r, i) < r.pts ? `${r.item.replace(/^CRITICAL:\s*/i, '')} (${gotOf(r, i)}/${r.pts})` : null).filter(Boolean);
+    const secCom = DATA.sections.filter(n => (run.secNotes || {})[n] && run.secNotes[n].trim()).map(n => `${n}: ${run.secNotes[n].trim()}`);
+    const allComments = [...secCom, run.notes ? `Overall: ${run.notes.trim()}` : ''].filter(Boolean).join(' | ');
     const narrative = [
       `District Six lab scenario ${c.level} ${c.id}: ${c.title}. ${labShort(c.lab) ? 'Lab ' + labShort(c.lab) + '. ' : ''}Evaluator: ${run.evaluator || '-'}. Time ${fmt(run.elapsed)}.`,
       `Team Leader: ${leader.name}. Team Members: ${members.map(m => m.name).join(', ') || 'none'}.`,
@@ -374,48 +402,78 @@
       `Critical fails: ${s.crit.length ? s.crit.join('; ') : 'none'}.`,
       `Section scores: ${DATA.sections.filter(n => s.secs[n].max).map(n => `${n} ${s.secs[n].got}/${s.secs[n].max}`).join(', ')}.`,
       missed.length ? `Items missed or partial: ${missed.join('; ')}.` : 'All rubric items met.',
-      run.notes ? `Evaluator notes: ${run.notes}` : '',
+      secCom.length ? `Section comments: ${secCom.join('; ')}.` : '',
+      run.notes ? `Overall comments: ${run.notes}` : '',
     ].filter(Boolean).join('\n');
     const rate = n => { const x = s.secs[n]; if (!x.max) return 'Not applicable'; const p = x.got / x.max * 100; return p >= 85 ? 'Successful' : (p >= 70 ? 'Not yet competent' : 'Unsuccessful'); };
     const ratings = DATA.sections.map(n => `${n}: ${rate(n)}`);
     const secPts = DATA.sections.filter(n => s.secs[n].max).map(n => `${n} ${s.secs[n].got}/${s.secs[n].max}`).join(', ');
-    const form = ['RATINGS (tap in EMCE):', ...ratings, '', 'TEXT FIELDS:', `Scenario: ${c.level} ${c.id} ${c.title}`, `Team: Leader ${leader.name}; Members ${members.map(m => m.name).join(', ') || 'none'}`, `Section points: ${secPts}`, `Total: ${s.pct}% - ${s.pass ? 'PASS' : 'FAIL'}`, `Critical fail: ${s.crit.length ? s.crit.join('; ') : 'NONE'}`, `Comments: ${run.notes || ''}`].join('\n');
-    return { leader, members, skills, asmt, tx, mgmt, topic, narrative, form, missed };
+    const form = ['RATINGS (tap in EMCE):', ...ratings, '', 'TEXT FIELDS:', `Scenario: ${c.level} ${c.id} ${c.title}`, `Team: Leader ${leader.name}; Members ${members.map(m => m.name).join(', ') || 'none'}`, `Section points: ${secPts}`, `Total: ${s.pct}% - ${s.pass ? 'PASS' : 'FAIL'}`, `Critical fail: ${s.crit.length ? s.crit.join('; ') : 'NONE'}`, `Comments: ${allComments}`].join('\n');
+    return { leader, members, skills, asmt, tx, mgmt, topic, narrative, form, missed, secCom, allComments };
   }
   async function copy(txt) { try { await navigator.clipboard.writeText(txt); toast('Copied'); } catch (e) { toast('Copy failed: press and hold the text to copy'); } }
+  const rating = p => p === null ? 'Not applicable' : (p >= 85 ? 'Successful' : (p >= 70 ? 'Not yet competent' : 'Unsuccessful'));
+  function summaryText(c, s, e) {
+    const L = [`District Six ${c.level} ${c.id}: ${c.title}`, `Team Leader: ${e.leader.name}${e.members.length ? ' · Team Members: ' + e.members.map(m => m.name).join(', ') : ''}`,
+      `Evaluator: ${run.evaluator || '-'} · ${new Date().toLocaleDateString()} · Time ${fmt(run.elapsed)}`, `SCORE: ${s.pct}% · ${s.pass ? 'PASS' : 'FAIL'} (85% and no critical fail)`, ''];
+    DATA.sections.filter(n => s.secs[n].max).forEach(n => { const x = s.secs[n]; L.push(`${n}: ${x.got}/${x.max} (${Math.round(x.got / x.max * 100)}%, ${rating(x.got / x.max * 100)})${(run.secNotes || {})[n] ? ' - ' + run.secNotes[n].trim() : ''}`); });
+    L.push('', `Critical fails: ${s.crit.length ? s.crit.join('; ') : 'none'}`);
+    if (e.missed.length) L.push(`Missed or partial: ${e.missed.join('; ')}`);
+    if (run.notes) L.push(`Overall comments: ${run.notes}`);
+    return L.join('\n');
+  }
+  function summaryCard(c, s, e) {
+    const secs = DATA.sections.filter(n => s.secs[n].max);
+    return h('div', { class: 'card sec summary' },
+      h('div', { class: 'band big' }, h('span', { class: 'ic' }, '★' + VS), 'Student score summary'),
+      h('div', { class: 'body' },
+        h('div', { class: 'sumhead' },
+          h('div', { class: 'big ' + (s.pass ? 'pass' : 'fail') }, h('div', { class: 'num' }, `${s.pct}%`), h('div', {}, s.pass ? 'PASS' : 'FAIL')),
+          h('div', {}, h('div', { class: 'kicker' }, `${c.level} ${c.id} · ${(SERIES[c.series] || '')}`), h('h2', { style: 'margin:2px 0 6px' }, c.title),
+            h('div', {}, h('b', {}, 'Team Leader: '), e.leader.name), e.members.length ? h('div', {}, h('b', {}, 'Team Members: '), e.members.map(m => m.name).join(', ')) : null,
+            h('div', { class: 'muted' }, `Evaluator ${run.evaluator || '-'} · ${new Date().toLocaleDateString()} · Time ${fmt(run.elapsed)} · Pass = 85% and no critical fail`))),
+        h('table', { class: 'sumtab' }, h('tr', {}, ['Section', 'Points', 'Score', 'Rating', 'Comments'].map(x => h('th', {}, x))),
+          secs.map(n => { const x = s.secs[n]; const p = Math.round(x.got / x.max * 100); const [lt, dk] = CATC[n] || ['#ECEFF1', '#37474F'];
+            return h('tr', {}, h('td', { class: 'k', style: `border-left:6px solid ${dk};background:${lt}` }, n), h('td', { style: 'white-space:nowrap' }, `${x.got} / ${x.max}`),
+              h('td', { style: 'min-width:120px' }, h('div', { class: 'meter' }, h('i', { class: color(p), style: `width:${p}%` })), h('small', {}, `${p}%`)),
+              h('td', {}, h('span', { class: 'dot ' + color(p) }), rating(p)), h('td', { class: 'com' }, (run.secNotes || {})[n] || ''));
+          }),
+          h('tr', { class: 'tot' }, h('td', {}, 'Total'), h('td', {}, `${s.pct} / 100`), h('td', {}, h('div', { class: 'meter' }, h('i', { class: s.pass ? 'green' : 'red', style: `width:${Math.min(100, s.pct)}%` }))), h('td', {}, s.pass ? 'PASS' : 'FAIL'), h('td', {}, ''))),
+        s.crit.length ? h('div', { class: 'cue crit' }, h('b', {}, '✖' + VS + ' Critical fails: '), s.crit.join('; ')) : h('div', { class: 'cue ok' }, '✔' + VS + ' No critical fails'),
+        e.missed.length ? h('details', {}, h('summary', {}, `${e.missed.length} item(s) missed or partial`), h('ul', {}, e.missed.map(x => h('li', {}, x)))) : null,
+        run.notes ? h('div', { class: 'say' }, h('b', {}, 'Overall comments: '), run.notes) : null,
+        h('div', { class: 'bar noprint', style: 'margin-top:10px' }, h('button', { onclick: () => copy(summaryText(c, s, e)) }, 'Copy summary'), h('button', { onclick: () => window.print() }, 'Print or save as PDF'))));
+  }
   function renderResults() {
     clearInterval(clockT); stopMonitor();
     const c = curCase(); const s = scoreOf(c); const e = emceParts(c, s);
-    app.innerHTML = '';
-    const side = h('div', { class: 'card' });
-    const rerender = () => renderResults();
+    app.innerHTML = ''; setSeries(c);
+    const side = h('div', {});
+    const rerender = () => { const y = window.scrollY; renderResults(); window.scrollTo(0, y); };
     const submitted = run.submitted;
     const submit = async () => {
       const payload = { type: 'run', runId: run.id, date: new Date().toISOString(), lab: labShort(c.lab), caseId: `${c.level} ${c.id}`, title: c.title, evaluator: run.evaluator,
         students: run.team.map(t => ({ name: t.name, role: t.leader ? 'Team Leader' : 'Team Member' })), pct: s.pct, pass: s.pass, crit: s.crit,
         sections: Object.fromEntries(DATA.sections.map(n => [n, s.secs[n].got + '/' + s.secs[n].max])),
-        items: c.rubric.map((r, i) => ({ item: r.item, pts: r.pts, got: (run.scores[i] || 0) * r.pts, crit: r.crit })), notes: run.notes, seconds: Math.round(run.elapsed), skills: e.skills, narrative: e.narrative };
+        items: c.rubric.map((r, i) => ({ item: r.item, pts: r.pts, got: gotOf(r, i), crit: r.crit })), notes: e.allComments, sectionComments: run.secNotes || {}, seconds: Math.round(run.elapsed), skills: e.skills, narrative: e.narrative };
       try { await post(payload); toast('Saved to the gradebook'); }
       catch (err) { const q = LS.get('queue', []); q.push(payload); LS.set('queue', q); toast('No connection to the gradebook: saved on this iPad and will send later', 3500); }
       run.submitted = true; saveRun(); rerender();
     };
     app.append(h('div', { class: 'wrap' },
-      h('div', { class: 'bar' }, h('button', { onclick: () => { renderRun(); } }, '‹ Back to scenario'), h('h1', {}, `${c.id} ${c.title}`), h('div', { class: 'spacer' }),
+      h('div', { class: 'bar noprint' }, h('button', { onclick: () => { renderRun(); } }, '‹ Back to scenario'), h('h1', {}, `${c.id} ${c.title}`), h('div', { class: 'spacer' }),
         submitted ? h('button', { class: 'primary', onclick: () => { run = null; saveRun(); renderHome(); } }, 'Done · next scenario') : h('button', { class: 'primary', onclick: submit }, 'Save to gradebook')),
-      h('div', { class: 'card' }, h('div', { class: 'bar' }, h('span', { style: 'font-size:34px;font-weight:800' }, `${s.pct}%`), h('span', { class: 'pill ' + (s.pass ? 'pass' : 'fail') }, s.pass ? 'PASS' : 'FAIL'), h('span', { class: 'muted' }, `Time ${fmt(run.elapsed)} · Pass = 85% and no critical fail`)),
-        s.crit.length ? h('div', { class: 'cue', style: 'background:var(--crit);border-color:var(--bad)' }, h('b', {}, 'Critical fails: '), s.crit.join('; ')) : null,
-        e.missed.length ? h('details', {}, h('summary', {}, `${e.missed.length} item(s) missed or partial`), h('ul', {}, e.missed.map(x => h('li', {}, x)))) : null),
-      h('div', { class: 'card emce' }, h('h2', {}, 'Enter in EMCE (Sim Session)'),
-        h('table', {},
+      summaryCard(c, s, e),
+      h('div', { class: 'card sec emce' }, band('Enter in EMCE (Sim Session)', ['#00796B', '✔']), h('div', { class: 'body' }, h('table', {},
           h('tr', {}, h('td', {}, 'Cohort / Topic'), h('td', {}, `${c.level} cohort · Simulation Topic: ${e.topic}`)),
           h('tr', {}, h('td', {}, 'Age group · Contact'), h('td', {}, `${ageGroup(c)} · ALS`)),
           h('tr', {}, h('td', {}, 'Team Leader'), h('td', {}, `${e.leader.name} → skills: Team Leader, ${e.skills.join(', ')}`)),
           h('tr', {}, h('td', {}, 'Team Members'), h('td', {}, e.members.length ? e.members.map(m => m.name).join(', ') + ` → skills: Team Member, ${e.skills.join(', ')}` : 'none')),
           h('tr', {}, h('td', {}, 'Learning objectives'), h('td', {}, h('span', { class: 'dot ' + color(e.asmt) }), `Assessment (${e.asmt}%)  `, h('span', { class: 'dot ' + color(e.tx) }), `Treatment (${e.tx}%)  `, h('span', { class: 'dot ' + color(e.mgmt) }), 'Management')),
           h('tr', {}, h('td', {}, 'District Six Companion Form'), h('td', {}, h('div', { class: 'copy' }, e.form), h('button', { onclick: () => copy(e.form) }, 'Copy form values'))),
-          h('tr', {}, h('td', {}, 'Narrative'), h('td', {}, h('div', { class: 'copy' }, e.narrative), h('button', { onclick: () => copy(e.narrative) }, 'Copy narrative'))))),
-      h('div', { class: 'card' }, h('h2', {}, 'Debrief'), table(c.debrief, HEAD.debrief)),
-      h('div', { class: 'card' }, h('h2', {}, 'Adjust scoring'), side)));
+          h('tr', {}, h('td', {}, 'Narrative'), h('td', {}, h('div', { class: 'copy' }, e.narrative), h('button', { onclick: () => copy(e.narrative) }, 'Copy narrative')))))),
+      block('Debrief questions', c.debrief, 'debrief'),
+      h('div', { class: 'card sec noprint' }, band('Adjust scoring and comments', ['#1F3A5F', '✎']), h('div', { class: 'body' }, side))));
     drawSide(c, side, rerender);
   }
 
